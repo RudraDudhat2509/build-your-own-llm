@@ -1,45 +1,72 @@
 # build-your-own-llm
 
-An AI agent stack built entirely from scratch, stage by stage: tokenizer,
-autograd engine, neural network, transformer, training loop, training
-data, serving engine, vector database, and finally the agent that ties
-it all together — deployed to the cloud, not just running on a laptop.
+A small chat model that can call tools, built from scratch: my own autograd
+engine first, then the layers, the transformer, training and serving.
 
 you might ask why, even idk, ig im a masochist
 
-Each component lives in its own subfolder, independently runnable
-(each has its own tests). Originally built as separate repos
-(`bpe-tokenizer`, `autograd-engine`, `tiny-transformer`) and merged
-here on 2026-10-04 with full commit history preserved via
-`git subtree` 
+**Where it stands:** the array engine is being built. There is no trained model yet.
 
-## Components
+## The current build: `tinyllm/`
 
-- [x] `bpe-tokenizer` -> byte-pair encoding (BPE), from scratch. Done,
-  9/9 tests passing.
-- [x] `autograd-engine` -> backprop engine (`Value` class: `+`, `*`,
-  `tanh`, `exp`, `log`, `pow`/division). Done, 11/11 tests passing.
-- [x] `tiny-transformer` -> basic char-level MLP done, attention
-  mechanism done (both tested separately) → full transformer block
-  (with RoPE) → training loop → training data → serving (real
-  sampling + KV-cache + quantization + simulated tensor/pipeline
-  parallelism, added to scope 2026-10-29), still to go. Depends on
-  `autograd-engine` via a relative import (sibling folder within
-  this repo) - no packaging yet.
-- [ ] `vector-db` -> brute-force → graph search → HNSW. Not started.
-- [ ] `llm-agent` -> ties everything together + owns cloud/CI-CD/
-  observability. Not started.
+An autograd engine for arrays, using only NumPy.
 
-## Benchmarks
+- `Tensor` with `+ - * /` and `**`, on either side of a plain number or array
+- broadcasting, with gradients summed back to each input's shape
+- `backward()` without recursion, so long chains don't crash
 
-Measured results for the finished components are in [BENCHMARKS.md](BENCHMARKS.md): the tokenizer round-trips 1000 of 1000 random unicode strings and reaches 2.92 bytes per token on held-out text (GPT-2: 3.09, on in-domain Shakespeare only), the autograd engine matches PyTorch gradients to 7e-15 across 200 random expression graphs and trains an MLP identically to PyTorch step for step (25x to 66x slower on 100 points), attention.py passes 72/72 tests, and charmlp.py trains a toy char-level MLP from loss 74.8 down to 0.02 (99.97% reduction) over 200 steps.
+```python
+from tinyllm.engine.tensor import Tensor
+
+a = Tensor([2.0, 3.0])
+b = Tensor(4.0)
+out = a * b + a ** 2
+out.backward([1.0, 1.0])
+
+print(out.data)   # [12. 21.]
+print(a.grad)     # [ 8. 10.]
+print(b.grad)     # 5.0
+```
+
+## Roadmap
+
+| # | Part | Status |
+|---|---|---|
+| 1 | Array engine | in progress: arithmetic done, matrix multiply, shapes and loss to go |
+| 2 | Layers and attention | not started |
+| 3 | Encoder-decoder transformer | not started |
+| 4 | Data | not started |
+| 5 | Training | not started |
+| 6 | PyTorch baseline, kept separate, for comparison only | not started |
+| 7 | Inference: KV cache, sampling, JSON constraints | not started |
+| 8 | Chat and tool runtime: timeouts, retries, circuit breaker | not started |
+| 9 | Serving and evals | not started |
+
+## Earlier versions
+
+Built before `tinyllm/`, one number at a time in plain Python. They still run,
+and they stay as references.
+
+| Folder | What it is | Tests |
+|---|---|---|
+| [`bpe-tokenizer`](bpe-tokenizer) | byte-pair encoding tokenizer | 9 |
+| [`autograd-engine`](autograd-engine) | scalar backprop engine (`Value`) | 18 |
+| [`tiny-transformer`](tiny-transformer) | attention, a character-level MLP, first transformer pieces | 97 |
+
+These three started as separate repos and were merged here with `git subtree`,
+so their commit history is intact.
+
+Measured results for them are in [BENCHMARKS.md](BENCHMARKS.md). For example,
+the scalar engine matches PyTorch gradients to 7e-15 on 200 random expression
+graphs, and is 25x to 66x slower than PyTorch training a small network on 100
+points.
 
 ## Running tests
 
-Each component's tests run from within its own folder:
+Needs Python 3.12, NumPy and pytest.
 
 ```
-cd bpe-tokenizer && pytest test_tokenizer.py -v
-cd autograd-engine && pytest test_value.py -v
-cd tiny-transformer && pytest test_charmlp.py -v
+python -m pytest tests                  # the current build
+
+cd bpe-tokenizer && python -m pytest    # same for the other two folders
 ```
