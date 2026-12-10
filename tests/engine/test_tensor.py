@@ -143,6 +143,54 @@ def test_zero_grad_clears_collected_blame():
     assert a.grad.shape == a.shape
 
 
+def test_mul_values():
+    c = Tensor([2.0, 3.0]) * Tensor([4.0, 5.0])
+    np.testing.assert_allclose(c.data, [8.0, 15.0])
+
+
+def test_mul_grads_are_the_other_value():
+    a, b = Tensor([2.0, 3.0]), Tensor([4.0, 5.0])
+    (a * b).backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [4.0, 5.0])
+    np.testing.assert_allclose(b.grad, [2.0, 3.0])
+
+
+def test_mul_uses_the_blame_that_arrived():
+    a, b = Tensor(3.0), Tensor(4.0)
+    (a * b).backward(2.0)
+    np.testing.assert_allclose(a.grad, 8.0)
+    np.testing.assert_allclose(b.grad, 6.0)
+
+
+def test_mul_stretched_parent():
+    price, quantity = Tensor(5.0), Tensor([1.0, 2.0, 3.0])
+    (price * quantity).backward(np.ones(3))
+    assert price.grad.shape == ()
+    np.testing.assert_allclose(price.grad, 6.0)
+    np.testing.assert_allclose(quantity.grad, [5.0, 5.0, 5.0])
+
+
+def test_mul_same_tensor_twice():
+    a = Tensor(3.0)
+    (a * a).backward()
+    np.testing.assert_allclose(a.grad, 6.0)
+
+
+@pytest.mark.parametrize("other", [2, 2.0, np.float32(2), np.array([2.0, 2.0])])
+@pytest.mark.parametrize("flipped", [False, True])
+def test_mul_plain_numbers_and_arrays(other, flipped):
+    a = Tensor([1.0, 3.0])
+    c = other * a if flipped else a * other
+    assert isinstance(c, Tensor)
+    np.testing.assert_allclose(c.data, [2.0, 6.0])
+
+
+def test_mul_and_add_your_first_assignment():
+    a, b, c = Tensor(2.0), Tensor(3.0), Tensor(4.0)
+    ((a * b + c) * a).backward()
+    np.testing.assert_allclose([a.grad, b.grad, c.grad], [16.0, 4.0, 2.0])
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

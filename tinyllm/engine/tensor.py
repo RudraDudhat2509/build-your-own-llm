@@ -40,6 +40,21 @@ class Tensor:
     def __radd__(self, other: ArrayLike) -> Tensor:
         """Return other + self."""
         return self+other
+
+    def __mul__(self, other: Tensor | ArrayLike) -> Tensor:
+        """Return self * other. other may be a Tensor, number or array."""
+        if not isinstance(other, Tensor):
+            other=Tensor(other)
+        out=Tensor(self.data*other.data,(self,other))
+        def backward()->None:
+            self.grad+=unbroadcast(other.data*out.grad,self.shape)
+            other.grad+=unbroadcast(self.data*out.grad,other.shape)
+        out._backward=backward
+        return out
+
+    def __rmul__(self, other):
+        """Returns other*self"""
+        return self*other
     
     def _parents_first(self)-> list[Tensor]:
             order=[]
