@@ -56,6 +56,32 @@ class Tensor:
         """Returns other*self"""
         return self*other
     
+    def __neg__(self):
+        return self * (-1)
+
+    def __sub__(self,other):
+        if not isinstance(other,Tensor):
+            other=Tensor(other)
+        return self + (-1)*other
+
+    def __rsub__(self,other):
+        return -1*self +other
+
+    def __pow__(self, k: float) -> Tensor:
+        out=Tensor(self.data**k,(self,))
+        def backward():
+            self.grad+=unbroadcast(out.grad*k*(self.data**(k-1)),self.shape)
+        out._backward=backward
+        return out
+
+    def __truediv__(self, other: Tensor | ArrayLike) -> Tensor:
+        if not isinstance(other,Tensor):
+           other=Tensor(other)
+        return self*(other**(-1))
+
+    def __rtruediv__(self, other: ArrayLike) -> Tensor:
+        return (self**(-1))*other
+    
     def _parents_first(self)-> list[Tensor]:
             order=[]
             seen=set()

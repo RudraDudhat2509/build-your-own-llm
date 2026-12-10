@@ -191,6 +191,89 @@ def test_mul_and_add_your_first_assignment():
     np.testing.assert_allclose([a.grad, b.grad, c.grad], [16.0, 4.0, 2.0])
 
 
+def test_neg_values_and_grad():
+    a = Tensor([1.0, -2.0])
+    out = -a
+    np.testing.assert_allclose(out.data, [-1.0, 2.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [-1.0, -1.0])
+
+
+def test_sub_values_and_grads():
+    a, b = Tensor([5.0, 7.0]), Tensor([1.0, 2.0])
+    out = a - b
+    np.testing.assert_allclose(out.data, [4.0, 5.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [1.0, 1.0])
+    np.testing.assert_allclose(b.grad, [-1.0, -1.0])
+
+
+@pytest.mark.parametrize("other", [1, 1.0, np.array([1.0, 1.0]), [1.0, 1.0]])
+def test_sub_plain_things(other):
+    out = Tensor([5.0, 7.0]) - other
+    np.testing.assert_allclose(out.data, [4.0, 6.0])
+
+
+@pytest.mark.parametrize("other", [10, 10.0, np.array([10.0, 10.0]), [10.0, 10.0]])
+def test_rsub_keeps_the_order(other):
+    a = Tensor([1.0, 3.0])
+    out = other - a
+    np.testing.assert_allclose(out.data, [9.0, 7.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [-1.0, -1.0])
+
+
+def test_pow_values_and_grad():
+    a = Tensor([2.0, 3.0])
+    out = a**3
+    np.testing.assert_allclose(out.data, [8.0, 27.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [12.0, 27.0])
+
+
+def test_pow_uses_the_blame_that_arrived():
+    a = Tensor(3.0)
+    (a**2).backward(2.0)
+    np.testing.assert_allclose(a.grad, 12.0)
+
+
+def test_pow_negative_one_is_one_over():
+    a = Tensor(2.0)
+    out = a**-1
+    out.backward()
+    np.testing.assert_allclose([out.data, a.grad], [0.5, -0.25])
+
+
+def test_pow_adds_to_blame_already_there():
+    a = Tensor(3.0)
+    (a**2 + a).backward()
+    np.testing.assert_allclose(a.grad, 7.0)
+
+
+def test_truediv_values_and_grads():
+    a, b = Tensor([6.0, 8.0]), Tensor([2.0, 4.0])
+    out = a / b
+    np.testing.assert_allclose(out.data, [3.0, 2.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [0.5, 0.25])
+    np.testing.assert_allclose(b.grad, [-1.5, -0.5])
+
+
+@pytest.mark.parametrize("other", [2, 2.0, np.array([2, 2]), [2.0, 2.0]])
+def test_truediv_plain_things(other):
+    out = Tensor([6.0, 8.0]) / other
+    np.testing.assert_allclose(out.data, [3.0, 4.0])
+
+
+@pytest.mark.parametrize("other", [12, 12.0, np.array([12, 12]), [12.0, 12.0]])
+def test_rtruediv_keeps_the_order(other):
+    a = Tensor([2.0, 4.0])
+    out = other / a
+    np.testing.assert_allclose(out.data, [6.0, 3.0])
+    out.backward(np.ones(2))
+    np.testing.assert_allclose(a.grad, [-3.0, -0.75])
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))
