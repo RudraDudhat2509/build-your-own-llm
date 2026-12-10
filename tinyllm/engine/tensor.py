@@ -1,4 +1,4 @@
-"""The array version of Value."""
+"""Arrays that remember how they were made, so gradients can flow back."""
 from __future__ import annotations
 
 import numpy as np
@@ -13,100 +13,122 @@ class Tensor:
     __array_priority__ = 100  # makes `ndarray + Tensor` call our __radd__
 
     def __init__(self, data: ArrayLike, parents: tuple[Tensor, ...] = ()) -> None:
-        """Store data as a float array, a zero grad of the same shape, and the parents.
+        """Hold data as a float array, with a zero grad of the same shape.
 
-        Also set self._backward to a function that does nothing.
+        parents are the tensors this one was made from. A starting tensor has
+        none, and its _backward does nothing.
         """
-        self.data=np.array(data, dtype=float)
-        self.grad=np.zeros_like(self.data)
-        self.parents=parents
-        self._backward=lambda: None
+        self.data = np.array(data, dtype=float)
+        self.grad = np.zeros_like(self.data)
+        self.parents = parents
+        self._backward = lambda: None
 
     @property
     def shape(self) -> tuple[int, ...]:
+        """Shape of the data."""
         return self.data.shape
 
     def __add__(self, other: Tensor | ArrayLike) -> Tensor:
         """Return self + other. other may be a Tensor, number or array."""
-        if not isinstance(other,Tensor):
-            other=Tensor(other)
-        out=Tensor(self.data+other.data,parents=(self,other))
+        if not isinstance(other, Tensor):
+            other = Tensor(other)
+        out = Tensor(self.data + other.data, parents=(self, other))
+
         def backward() -> None:
             self.grad += unbroadcast(out.grad, self.shape)
-            other.grad+=unbroadcast(out.grad,other.shape)
-        out._backward=backward
+            other.grad += unbroadcast(out.grad, other.shape)
+
+        out._backward = backward
         return out
 
     def __radd__(self, other: ArrayLike) -> Tensor:
         """Return other + self."""
-        return self+other
+        return self + other
 
     def __mul__(self, other: Tensor | ArrayLike) -> Tensor:
-        """Return self * other. other may be a Tensor, number or array."""
+        """Return self * other, element by element."""
         if not isinstance(other, Tensor):
-            other=Tensor(other)
-        out=Tensor(self.data*other.data,(self,other))
-        def backward()->None:
-            self.grad+=unbroadcast(other.data*out.grad,self.shape)
-            other.grad+=unbroadcast(self.data*out.grad,other.shape)
-        out._backward=backward
+            other = Tensor(other)
+        out = Tensor(self.data * other.data, (self, other))
+
+        def backward() -> None:
+            self.grad += unbroadcast(other.data * out.grad, self.shape)
+            other.grad += unbroadcast(self.data * out.grad, other.shape)
+
+        out._backward = backward
         return out
 
-    def __rmul__(self, other):
-        """Returns other*self"""
-        return self*other
-    
-    def __neg__(self):
+    def __rmul__(self, other: ArrayLike) -> Tensor:
+        """Return other * self."""
+        return self * other
+
+    def __neg__(self) -> Tensor:
+        """Return -self, built from multiply."""
         return self * (-1)
 
-    def __sub__(self,other):
-        if not isinstance(other,Tensor):
-            other=Tensor(other)
-        return self + (-1)*other
+    def __sub__(self, other: Tensor | ArrayLike) -> Tensor:
+        """Return self - other, built from add and multiply."""
+        if not isinstance(other, Tensor):
+            other = Tensor(other)
+        return self + (-1) * other
 
-    def __rsub__(self,other):
-        return -1*self +other
+    def __rsub__(self, other: ArrayLike) -> Tensor:
+        """Return other - self."""
+        return -1 * self + other
 
     def __pow__(self, k: float) -> Tensor:
-        out=Tensor(self.data**k,(self,))
-        def backward():
-            self.grad+=unbroadcast(out.grad*k*(self.data**(k-1)),self.shape)
-        out._backward=backward
+        """Return self ** k. k is a plain number, not a Tensor."""
+        out = Tensor(self.data**k, (self,))
+
+        def backward() -> None:
+            self.grad += unbroadcast(out.grad * k * (self.data ** (k - 1)), self.shape)
+
+        out._backward = backward
         return out
 
     def __truediv__(self, other: Tensor | ArrayLike) -> Tensor:
-        if not isinstance(other,Tensor):
-           other=Tensor(other)
-        return self*(other**(-1))
+        """Return self / other, built from multiply and power."""
+        if not isinstance(other, Tensor):
+            other = Tensor(other)
+        return self * (other ** (-1))
 
     def __rtruediv__(self, other: ArrayLike) -> Tensor:
-        return (self**(-1))*other
-    
-    def _parents_first(self)-> list[Tensor]:
-            order=[]
-            seen=set()
-            to_do=[(self,False)]
-            while to_do:
-                node,is_done=to_do.pop()
-                if is_done:
-                    order.append(node)
-                else:
-                    if node in seen:
-                        continue
-                    seen.add(node)
-                    to_do.append((node,True))
-                    for parent in node.parents:
-                        to_do.append((parent,False))
-            return order
-    
+        """Return other / self."""
+        return (self ** (-1)) * other
+
+    def _parents_first(self) -> list[Tensor]:
+        """List every tensor behind self once, each one after its parents.
+
+        Uses its own stack, not recursion, so long chains don't overflow.
+        """
+        order = []
+        seen = set()
+        to_do = [(self, False)]  # (tensor, are its parents already listed?)
+        while to_do:
+            node, is_done = to_do.pop()
+            if is_done:
+                order.append(node)
+            else:
+                if node in seen:
+                    continue
+                seen.add(node)
+                to_do.append((node, True))
+                for parent in node.parents:
+                    to_do.append((parent, False))
+        return order
+
     def backward(self, seed: ArrayLike | None = None) -> None:
         """Send gradients to everything that made this tensor.
 
-        seed is the grad arriving at self. Rules:
-          - seed None is allowed only if self holds exactly one number (use ones)
-          - ValueError if seed is None otherwise, or its shape differs from self
-          - must work on graphs thousands of steps deep (no recursion)
-          - calling it twice adds each gradient to the starting tensors twice, not more
+        seed is the gradient arriving at self. It may be left out only if self
+        holds exactly one number, and then it is 1.
+
+        Gradients on starting tensors add up across calls until zero_grad().
+        Gradients on in-between tensors are cleared at the start of each call.
+
+        Raises:
+            ValueError: seed is missing for more than one number, or its shape
+                differs from self.
         """
         if seed is None:
             if self.data.size != 1:
@@ -114,7 +136,7 @@ class Tensor:
             seed = np.ones_like(self.data)
         if np.shape(seed) != self.shape:
             raise ValueError("seed shape does not match")
-        order=self._parents_first()
+        order = self._parents_first()
         for node in order:
             if node.parents:
                 node.zero_grad()
@@ -122,7 +144,6 @@ class Tensor:
         for node in reversed(order):
             node._backward()
 
-
     def zero_grad(self) -> None:
         """Reset this tensor's grad to zeros."""
-        self.grad=np.zeros_like(self.data)
+        self.grad = np.zeros_like(self.data)
