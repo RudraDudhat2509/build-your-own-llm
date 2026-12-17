@@ -435,6 +435,41 @@ def test_reshape_adds_to_blame_already_there():
     np.testing.assert_allclose(a.grad, np.full(6, 2.0))
 
 
+def test_transpose_no_axes():
+    a = Tensor(np.arange(6).reshape(2, 3))
+    out = a.transpose()
+    np.testing.assert_allclose(out.data, [[0, 3], [1, 4], [2, 5]])
+    out.backward([[10.0, 11.0], [12.0, 13.0], [14.0, 15.0]])
+    np.testing.assert_allclose(a.grad, [[10, 12, 14], [11, 13, 15]])
+
+
+def test_transpose_with_axes():
+    a = Tensor(np.arange(24).reshape(2, 3, 4))
+    out = a.transpose(2, 0, 1)
+    assert out.shape == (4, 2, 3)
+    assert out.data[3, 1, 2] == a.data[1, 2, 3]
+
+
+def test_transpose_blame_goes_back_to_the_same_numbers():
+    a = Tensor(np.arange(24).reshape(2, 3, 4))
+    out = a.transpose(2, 0, 1)
+    out.backward(out.data.copy())  # each number's blame is its own value
+    assert a.grad.shape == (2, 3, 4)
+    np.testing.assert_allclose(a.grad, a.data)
+
+
+def test_transpose_adds_to_blame_already_there():
+    a = Tensor(np.arange(6).reshape(2, 3))
+    (a.transpose().sum() + a.sum()).backward()
+    np.testing.assert_allclose(a.grad, np.full((2, 3), 2.0))
+
+
+def test_transpose_in_the_middle_of_a_graph():
+    a = Tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    (a * 2).transpose(1, 0).sum().backward()
+    np.testing.assert_allclose(a.grad, np.full((2, 3), 2.0))
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

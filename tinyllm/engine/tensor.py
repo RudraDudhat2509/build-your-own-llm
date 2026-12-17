@@ -136,6 +136,16 @@ class Tensor:
         out._backward=backward
         return out
 
+    def transpose(self, *axes: int) -> Tensor:
+        out=Tensor(self.data.transpose(*axes),parents=(self,))
+        def backward()->None:
+            if axes:
+                self.grad+=out.grad.transpose(np.argsort(axes))
+            else:
+                self.grad+=out.grad.T
+        out._backward=backward
+        return out
+
     def _parents_first(self) -> list[Tensor]:
         """List every tensor behind self once, each one after its parents.
 
