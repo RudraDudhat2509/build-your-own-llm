@@ -413,6 +413,28 @@ def test_mean(axis, keepdims, blame_each):
     np.testing.assert_allclose(a.grad, np.full((2, 3), blame_each))
 
 
+def test_reshape_values():
+    out = Tensor(np.arange(6)).reshape(2, 3)
+    np.testing.assert_allclose(out.data, [[0, 1, 2], [3, 4, 5]])
+
+
+def test_reshape_blame_goes_back_to_the_same_numbers():
+    a = Tensor(np.arange(6))
+    a.reshape(2, 3).backward([[10.0, 11.0, 12.0], [13.0, 14.0, 15.0]])
+    assert a.grad.shape == (6,)
+    np.testing.assert_allclose(a.grad, [10, 11, 12, 13, 14, 15])
+
+
+def test_reshape_with_minus_one():
+    assert Tensor(np.arange(6)).reshape(3, -1).shape == (3, 2)
+
+
+def test_reshape_adds_to_blame_already_there():
+    a = Tensor(np.arange(6))
+    (a.reshape(2, 3).sum() + a.reshape(3, 2).sum()).backward()
+    np.testing.assert_allclose(a.grad, np.full(6, 2.0))
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

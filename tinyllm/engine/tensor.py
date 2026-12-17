@@ -122,9 +122,18 @@ class Tensor:
             self.grad+=expanded_out
         out._backward=backward
         return out
+    
     def mean(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
         total=self.sum(axis=axis,keepdims=keepdims)
         out=total/(self.data.size/total.data.size)
+        return out
+
+    def reshape(self, *shape: int) -> Tensor:
+        out=Tensor(np.reshape(self.data,shape),parents=(self,))
+
+        def backward()->None:
+            self.grad+=np.reshape(out.grad,self.shape)
+        out._backward=backward
         return out
 
     def _parents_first(self) -> list[Tensor]:
