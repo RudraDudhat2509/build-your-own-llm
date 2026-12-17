@@ -22,6 +22,20 @@ def test_cross_basic_averages_the_rows():
     np.testing.assert_allclose(loss.data, -(np.log(0.7) + np.log(0.6)) / 2)
 
 
+def test_cross_stable_confidently_wrong():
+    logits = Tensor([[1000.0, 0.0]])
+    loss = cross_entropy(logits, np.array([1]))
+    np.testing.assert_allclose(loss.data, 1000.0)
+    loss.backward()
+    np.testing.assert_allclose(logits.grad, [[1.0, -1.0]])
+
+
+def test_cross_stable_each_row_on_its_own():
+    logits = Tensor([[1000.0, 0.0], [0.0, 0.0]])
+    loss = cross_entropy(logits, np.array([1, 0]))
+    np.testing.assert_allclose(loss.data, (1000.0 + np.log(2)) / 2)
+
+
 def test_cross_basic_blame_is_probs_minus_one_hot():
     probs = np.array([[0.7, 0.2, 0.1], [0.1, 0.3, 0.6]])
     logits = Tensor(np.log(probs))
