@@ -538,6 +538,48 @@ def test_softmax_big_scores_each_row_on_its_own():
     np.testing.assert_allclose(out.data, [[0.7311, 0.2689], [0.7311, 0.2689]], atol=1e-4)
 
 
+def test_getitem_basic_values():
+    a = Tensor([[10.0, 11.0], [20.0, 21.0], [30.0, 31.0]])
+    np.testing.assert_allclose(a[2].data, [30.0, 31.0])
+    np.testing.assert_allclose(a[0:2].data, [[10.0, 11.0], [20.0, 21.0]])
+
+
+def test_getitem_basic_only_the_picked_row_is_blamed():
+    a = Tensor([[10.0, 11.0], [20.0, 21.0], [30.0, 31.0]])
+    a[2].backward([5.0, 7.0])
+    np.testing.assert_allclose(a.grad, [[0.0, 0.0], [0.0, 0.0], [5.0, 7.0]])
+
+
+def test_getitem_basic_one_cell():
+    a = Tensor([[10.0, 11.0], [20.0, 21.0], [30.0, 31.0]])
+    a[1, 0].backward()
+    np.testing.assert_allclose(a.grad, [[0.0, 0.0], [1.0, 0.0], [0.0, 0.0]])
+
+
+def test_getitem_basic_in_the_middle_of_a_graph():
+    a = Tensor(np.ones((3, 2)))
+    (a * 2)[0].sum().backward()
+    np.testing.assert_allclose(a.grad, [[2.0, 2.0], [0.0, 0.0], [0.0, 0.0]])
+
+
+def test_getitem_basic_adds_to_blame_already_there():
+    a = Tensor(np.ones((3, 2)))
+    (a[0].sum() + a.sum()).backward()
+    np.testing.assert_allclose(a.grad, [[2.0, 2.0], [1.0, 1.0], [1.0, 1.0]])
+
+
+def test_getitem_twice_same_row_is_blamed_twice():
+    a = Tensor([[10.0, 11.0], [20.0, 21.0], [30.0, 31.0]])
+    a[[2, 0, 2]].sum().backward()
+    np.testing.assert_allclose(a.grad, [[1.0, 1.0], [0.0, 0.0], [2.0, 2.0]])
+
+
+def test_getitem_twice_different_blame_each_time():
+    a = Tensor([10.0, 20.0, 30.0])
+    a[np.array([1, 1, 1])].backward([1.0, 2.0, 4.0])
+    np.testing.assert_allclose(a.grad, [0.0, 7.0, 0.0])
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

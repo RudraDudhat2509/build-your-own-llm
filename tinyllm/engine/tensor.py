@@ -278,3 +278,15 @@ class Tensor:
         exp=(self-self.data.max(axis=axis,keepdims=True)).exp()
         out=exp/exp.sum(axis=axis,keepdims=True)
         return out
+
+    def __getitem__(self, index: int | slice | tuple | list[int] | np.ndarray) -> Tensor:
+        """Return self[index].
+
+        The gradient goes back only to the positions that were picked.
+        Positions that were not picked get nothing.
+        """
+        out=Tensor(self.data[index],parents=(self,))
+        def backward()-> None:
+            np.add.at(self.grad,index,out.grad)
+        out._backward = backward
+        return out
