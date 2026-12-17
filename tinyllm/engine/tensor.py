@@ -122,6 +122,10 @@ class Tensor:
             self.grad+=expanded_out
         out._backward=backward
         return out
+    def mean(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
+        total=self.sum(axis=axis,keepdims=keepdims)
+        out=total/(self.data.size/total.data.size)
+        return out
 
     def _parents_first(self) -> list[Tensor]:
         """List every tensor behind self once, each one after its parents.

@@ -393,6 +393,26 @@ def test_sum_axis(axis, keepdims, arrived, expected):
     np.testing.assert_allclose(a.grad, expected)
 
 
+@pytest.mark.parametrize(
+    "axis, keepdims, blame_each",
+    [
+        (None, False, 1 / 6),
+        (0, False, 1 / 2),
+        (1, False, 1 / 3),
+        (-1, True, 1 / 3),
+        ((0, 1), False, 1 / 6),
+    ],
+)
+def test_mean(axis, keepdims, blame_each):
+    a = Tensor([[10.0, 20.0, 30.0], [40.0, 50.0, 60.0]])
+    out = a.mean(axis=axis, keepdims=keepdims)
+    expected = np.mean(a.data, axis=axis, keepdims=keepdims)
+    assert out.shape == np.shape(expected)
+    np.testing.assert_allclose(out.data, expected)
+    out.backward(np.ones(out.shape))
+    np.testing.assert_allclose(a.grad, np.full((2, 3), blame_each))
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))
