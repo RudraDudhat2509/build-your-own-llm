@@ -146,6 +146,42 @@ class Tensor:
         out._backward=backward
         return out
 
+    def exp(self) -> Tensor:
+        """Return e ** self, element by element.
+
+        e**x is its own slope, so the parent gets the arrived blame times the output.
+        """
+        out=Tensor(np.exp(self.data),parents=(self,))
+
+        def backward()->None:
+            self.grad+=out.grad*out.data
+        out._backward=backward
+        return out
+
+    def log(self) -> Tensor:
+        """Return the natural log of self, element by element.
+
+        The slope of log(x) is 1/x. Only defined for positive values.
+        """
+        out=Tensor(np.log(self.data),parents=(self,))
+
+        def backward()->None:
+            self.grad+=out.grad/self.data
+        out._backward=backward
+        return out
+
+    def tanh(self) -> Tensor:
+        """Return tanh of self, element by element, squashed into (-1, 1).
+
+        The slope is 1 - tanh(x)**2, and tanh(x) is already stored as the output.
+        """
+        out=Tensor(np.tanh(self.data),parents=(self,))
+
+        def backward()->None:
+            self.grad+=out.grad*(1-out.data**2)
+        out._backward=backward
+        return out
+
     def _parents_first(self) -> list[Tensor]:
         """List every tensor behind self once, each one after its parents.
 

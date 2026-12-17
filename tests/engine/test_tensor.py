@@ -470,6 +470,29 @@ def test_transpose_in_the_middle_of_a_graph():
     np.testing.assert_allclose(a.grad, np.full((2, 3), 2.0))
 
 
+@pytest.mark.parametrize("name", ["exp", "log", "tanh"])
+def test_elementwise_function_matches_a_nudge(name):
+    x = np.array([[0.3, 0.7, 1.2], [1.5, 2.0, 2.4]])
+    arrived = np.array([[1.0, -2.0, 0.5], [3.0, 1.0, -1.0]])
+    a = Tensor(x)
+    out = getattr(a, name)()
+    fn = getattr(np, name)
+    np.testing.assert_allclose(out.data, fn(x))
+    out.backward(arrived)
+    slope = (fn(x + 1e-6) - fn(x - 1e-6)) / 2e-6
+    np.testing.assert_allclose(a.grad, arrived * slope, rtol=1e-6)
+
+
+@pytest.mark.parametrize("name", ["exp", "log", "tanh"])
+def test_elementwise_function_in_the_middle_of_a_graph(name):
+    a = Tensor([0.5, 1.5])
+    (getattr(a * 2, name)() + a).sum().backward()
+    fn = getattr(np, name)
+    x = np.array([1.0, 3.0])
+    slope = (fn(x + 1e-6) - fn(x - 1e-6)) / 2e-6
+    np.testing.assert_allclose(a.grad, 2 * slope + 1, rtol=1e-6)
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))
