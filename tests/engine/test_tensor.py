@@ -349,6 +349,50 @@ def test_matmul_stack_reuses_the_left_parent():
     np.testing.assert_allclose(price.grad, [one_day, one_day])
 
 
+def test_sum_all_values():
+    out = Tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]).sum()
+    assert isinstance(out, Tensor) and out.shape == ()
+    np.testing.assert_allclose(out.data, 21.0)
+
+
+def test_sum_all_every_number_gets_blamed():
+    a = Tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    a.sum().backward()
+    np.testing.assert_allclose(a.grad, np.ones((2, 3)))
+
+
+def test_sum_all_uses_the_blame_that_arrived():
+    a = Tensor([10.0, 20.0, 30.0])
+    a.sum().backward(5.0)
+    np.testing.assert_allclose(a.grad, [5.0, 5.0, 5.0])
+
+
+def test_sum_all_adds_to_blame_already_there():
+    a = Tensor([10.0, 20.0, 30.0])
+    (a.sum() + a.sum()).backward()
+    np.testing.assert_allclose(a.grad, [2.0, 2.0, 2.0])
+
+
+@pytest.mark.parametrize(
+    "axis, keepdims, arrived, expected",
+    [
+        (0, False, [5.0, 7.0], [[5.0, 7.0], [5.0, 7.0]]),
+        (1, False, [5.0, 7.0], [[5.0, 5.0], [7.0, 7.0]]),
+        (-1, False, [5.0, 7.0], [[5.0, 5.0], [7.0, 7.0]]),
+        (0, True, [[5.0, 7.0]], [[5.0, 7.0], [5.0, 7.0]]),
+        (1, True, [[5.0], [7.0]], [[5.0, 5.0], [7.0, 7.0]]),
+        (None, False, 5.0, [[5.0, 5.0], [5.0, 5.0]]),
+        ((0, 1), False, 5.0, [[5.0, 5.0], [5.0, 5.0]]),
+    ],
+)
+def test_sum_axis(axis, keepdims, arrived, expected):
+    a = Tensor([[1.0, 2.0], [3.0, 4.0]])
+    out = a.sum(axis=axis, keepdims=keepdims)
+    np.testing.assert_allclose(out.data, np.sum(a.data, axis=axis, keepdims=keepdims))
+    out.backward(arrived)
+    np.testing.assert_allclose(a.grad, expected)
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

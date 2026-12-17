@@ -111,7 +111,17 @@ class Tensor:
 
         out._backward = backward
         return out
-        
+    
+    def sum(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
+        out=Tensor(np.sum(self.data,axis=axis,keepdims=keepdims),parents=(self,))
+
+        def backward()-> None:
+            expanded_out= out.grad
+            if axis is not None and not keepdims:
+                expanded_out= np.expand_dims(np.array(out.grad),axis)
+            self.grad+=expanded_out
+        out._backward=backward
+        return out
 
     def _parents_first(self) -> list[Tensor]:
         """List every tensor behind self once, each one after its parents.
