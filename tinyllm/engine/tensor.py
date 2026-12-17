@@ -1,4 +1,5 @@
 """Arrays that remember how they were made, so gradients can flow back."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -95,55 +96,91 @@ class Tensor:
     def __rtruediv__(self, other: ArrayLike) -> Tensor:
         """Return other / self."""
         return (self ** (-1)) * other
-    
+
     def __matmul__(self, other: Tensor | ArrayLike) -> Tensor:
-        """Matrix multiply"""
-        if not isinstance(other,Tensor):
-            other=Tensor(other)
-        if self.data.ndim<2 or other.data.ndim<2:
+        """Return self @ other, for matrices or stacks of matrices.
+
+        Each parent's gradient is the arrived gradient times the other parent,
+        transposed on its last two axes, then summed over any reused batch dims.
+
+        Raises:
+            ValueError: either side has fewer than 2 dimensions.
+        """
+        if not isinstance(other, Tensor):
+            other = Tensor(other)
+        if self.data.ndim < 2 or other.data.ndim < 2:
             raise ValueError("flat list")
-        
+
         out = Tensor(self.data @ other.data, (self, other))
-        
+
         def backward() -> None:
-            self.grad += unbroadcast(out.grad @ np.swapaxes(other.data,-1,-2),self.shape)
-            other.grad += unbroadcast(np.swapaxes(self.data,-1,-2) @ out.grad,other.shape)
+            self.grad += unbroadcast(
+                out.grad @ np.swapaxes(other.data, -1, -2), self.shape
+            )
+            other.grad += unbroadcast(
+                np.swapaxes(self.data, -1, -2) @ out.grad, other.shape
+            )
 
         out._backward = backward
         return out
-    
-    def sum(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
-        out=Tensor(np.sum(self.data,axis=axis,keepdims=keepdims),parents=(self,))
 
-        def backward()-> None:
-            expanded_out= out.grad
+    def sum(
+        self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False
+    ) -> Tensor:
+        """Sum over the given axis, or over everything if axis is None.
+
+        Every number that went into a total gets that total's full gradient, so
+        a removed axis is put back before the gradient is broadcast to self.
+        """
+        out = Tensor(np.sum(self.data, axis=axis, keepdims=keepdims), parents=(self,))
+
+        def backward() -> None:
+            expanded_out = out.grad
             if axis is not None and not keepdims:
-                expanded_out= np.expand_dims(np.array(out.grad),axis)
-            self.grad+=expanded_out
-        out._backward=backward
+                expanded_out = np.expand_dims(np.array(out.grad), axis)
+            self.grad += expanded_out
+
+        out._backward = backward
         return out
-    
-    def mean(self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False) -> Tensor:
-        total=self.sum(axis=axis,keepdims=keepdims)
-        out=total/(self.data.size/total.data.size)
+
+    def mean(
+        self, axis: int | tuple[int, ...] | None = None, keepdims: bool = False
+    ) -> Tensor:
+        """Average over the given axis, or over everything if axis is None.
+
+        Built from sum and divide, so it needs no backward of its own.
+        """
+        total = self.sum(axis=axis, keepdims=keepdims)
+        out = total / (self.data.size / total.data.size)
         return out
 
     def reshape(self, *shape: int) -> Tensor:
-        out=Tensor(np.reshape(self.data,shape),parents=(self,))
+        """Return the same numbers arranged in a new shape.
 
-        def backward()->None:
-            self.grad+=np.reshape(out.grad,self.shape)
-        out._backward=backward
+        The gradient takes the same trip backwards, reshaped to the old shape.
+        """
+        out = Tensor(np.reshape(self.data, shape), parents=(self,))
+
+        def backward() -> None:
+            self.grad += np.reshape(out.grad, self.shape)
+
+        out._backward = backward
         return out
 
     def transpose(self, *axes: int) -> Tensor:
-        out=Tensor(self.data.transpose(*axes),parents=(self,))
-        def backward()->None:
+        """Reorder the axes. With no axes given, reverse them all.
+
+        The gradient is transposed by the inverse permutation, argsort(axes).
+        """
+        out = Tensor(self.data.transpose(*axes), parents=(self,))
+
+        def backward() -> None:
             if axes:
-                self.grad+=out.grad.transpose(np.argsort(axes))
+                self.grad += out.grad.transpose(np.argsort(axes))
             else:
-                self.grad+=out.grad.T
-        out._backward=backward
+                self.grad += out.grad.T
+
+        out._backward = backward
         return out
 
     def exp(self) -> Tensor:
@@ -151,11 +188,12 @@ class Tensor:
 
         e**x is its own slope, so the parent gets the arrived blame times the output.
         """
-        out=Tensor(np.exp(self.data),parents=(self,))
+        out = Tensor(np.exp(self.data), parents=(self,))
 
-        def backward()->None:
-            self.grad+=out.grad*out.data
-        out._backward=backward
+        def backward() -> None:
+            self.grad += out.grad * out.data
+
+        out._backward = backward
         return out
 
     def log(self) -> Tensor:
@@ -163,11 +201,12 @@ class Tensor:
 
         The slope of log(x) is 1/x. Only defined for positive values.
         """
-        out=Tensor(np.log(self.data),parents=(self,))
+        out = Tensor(np.log(self.data), parents=(self,))
 
-        def backward()->None:
-            self.grad+=out.grad/self.data
-        out._backward=backward
+        def backward() -> None:
+            self.grad += out.grad / self.data
+
+        out._backward = backward
         return out
 
     def tanh(self) -> Tensor:
@@ -175,11 +214,12 @@ class Tensor:
 
         The slope is 1 - tanh(x)**2, and tanh(x) is already stored as the output.
         """
-        out=Tensor(np.tanh(self.data),parents=(self,))
+        out = Tensor(np.tanh(self.data), parents=(self,))
 
-        def backward()->None:
-            self.grad+=out.grad*(1-out.data**2)
-        out._backward=backward
+        def backward() -> None:
+            self.grad += out.grad * (1 - out.data**2)
+
+        out._backward = backward
         return out
 
     def _parents_first(self) -> list[Tensor]:
