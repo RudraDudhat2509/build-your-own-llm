@@ -273,3 +273,8 @@ class Tensor:
     def zero_grad(self) -> None:
         """Reset this tensor's grad to zeros."""
         self.grad = np.zeros_like(self.data)
+
+    def softmax(self, axis: int = -1) -> Tensor:
+        exp=(self-self.data.max(axis=axis,keepdims=True)).exp()
+        out=exp/exp.sum(axis=axis,keepdims=True)
+        return out

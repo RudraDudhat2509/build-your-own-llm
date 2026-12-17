@@ -493,6 +493,51 @@ def test_elementwise_function_in_the_middle_of_a_graph(name):
     np.testing.assert_allclose(a.grad, 2 * slope + 1, rtol=1e-6)
 
 
+def _softmax_answer(x, axis):
+    e = np.exp(x)
+    return e / e.sum(axis=axis, keepdims=True)
+
+
+def test_softmax_basic_flat():
+    out = Tensor([2.0, 1.0, -3.0]).softmax()
+    np.testing.assert_allclose(out.data, [0.7275, 0.2676, 0.0049], atol=1e-4)
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_softmax_basic_table(axis):
+    x = np.array([[0.0, 0.0], [np.log(3.0), 0.0]])
+    out = Tensor(x).softmax(axis=axis)
+    np.testing.assert_allclose(out.data, _softmax_answer(x, axis))
+
+
+@pytest.mark.parametrize("axis", [0, 1])
+def test_softmax_basic_blame(axis):
+    x = np.array([[1.0, 2.0], [0.5, -1.0]])
+    arrived = np.array([[1.0, -2.0], [0.5, 3.0]])
+    a = Tensor(x)
+    a.softmax(axis=axis).backward(arrived)
+    expected = np.zeros_like(x)
+    for i in np.ndindex(x.shape):
+        nudge = np.zeros_like(x)
+        nudge[i] = 1e-6
+        change = _softmax_answer(x + nudge, axis) - _softmax_answer(x - nudge, axis)
+        expected[i] = (change * arrived).sum() / 2e-6
+    np.testing.assert_allclose(a.grad, expected, rtol=1e-5)
+
+
+def test_softmax_big_scores():
+    a = Tensor([1000.0, 0.0])
+    out = a.softmax()
+    np.testing.assert_allclose(out.data, [1.0, 0.0])
+    out.backward([1.0, 2.0])
+    assert np.isfinite(a.grad).all()
+
+
+def test_softmax_big_scores_each_row_on_its_own():
+    out = Tensor([[1000.0, 999.0], [1.0, 0.0]]).softmax()
+    np.testing.assert_allclose(out.data, [[0.7311, 0.2689], [0.7311, 0.2689]], atol=1e-4)
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))
