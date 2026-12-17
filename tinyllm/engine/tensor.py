@@ -290,3 +290,20 @@ class Tensor:
             np.add.at(self.grad,index,out.grad)
         out._backward = backward
         return out
+    
+def concat(tensors: list[Tensor], axis: int) -> Tensor:
+    """Join tensors end to end along axis.
+
+    The gradient is cut into the same pieces, and each tensor gets its own back.
+    """
+    data=[tensor.data for tensor in tensors]
+    out=Tensor(np.concatenate(data,axis=axis),parents=tuple(tensors))
+    sizes=[x.shape[axis] for x in data]
+    cuts=np.cumsum(sizes)[:-1]
+    
+    def backward()->None:
+        grads=np.split(out.grad,cuts,axis=axis)
+        for tensor,grad in zip(tensors,grads):
+            tensor.grad+=grad
+    out._backward=backward
+    return out

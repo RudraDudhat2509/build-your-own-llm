@@ -580,6 +580,51 @@ def test_getitem_twice_different_blame_each_time():
     np.testing.assert_allclose(a.grad, [0.0, 7.0, 0.0])
 
 
+def test_concat_values():
+    from tinyllm.engine.tensor import concat
+
+    out = concat([Tensor([1.0, 2.0]), Tensor([3.0, 4.0, 5.0])], axis=0)
+    np.testing.assert_allclose(out.data, [1.0, 2.0, 3.0, 4.0, 5.0])
+
+
+def test_concat_each_parent_gets_its_own_piece():
+    from tinyllm.engine.tensor import concat
+
+    a, b, c = Tensor([1.0, 2.0]), Tensor([3.0, 4.0, 5.0]), Tensor([6.0])
+    concat([a, b, c], axis=0).backward([10.0, 20.0, 30.0, 40.0, 50.0, 60.0])
+    np.testing.assert_allclose(a.grad, [10.0, 20.0])
+    np.testing.assert_allclose(b.grad, [30.0, 40.0, 50.0])
+    np.testing.assert_allclose(c.grad, [60.0])
+
+
+@pytest.mark.parametrize("axis", [1, -1])
+def test_concat_side_by_side(axis):
+    from tinyllm.engine.tensor import concat
+
+    a, b = Tensor(np.ones((2, 2))), Tensor(np.ones((2, 1)))
+    out = concat([a, b], axis=axis)
+    assert out.shape == (2, 3)
+    out.backward([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    np.testing.assert_allclose(a.grad, [[1.0, 2.0], [4.0, 5.0]])
+    np.testing.assert_allclose(b.grad, [[3.0], [6.0]])
+
+
+def test_concat_same_tensor_twice():
+    from tinyllm.engine.tensor import concat
+
+    a = Tensor([1.0, 2.0])
+    concat([a, a], axis=0).backward([1.0, 2.0, 3.0, 4.0])
+    np.testing.assert_allclose(a.grad, [4.0, 6.0])
+
+
+def test_concat_in_the_middle_of_a_graph():
+    from tinyllm.engine.tensor import concat
+
+    a, b = Tensor([1.0, 2.0]), Tensor([3.0])
+    concat([a * 2, b], axis=0).sum().backward()
+    np.testing.assert_allclose(a.grad, [2.0, 2.0])
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))
