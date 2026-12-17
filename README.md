@@ -5,15 +5,38 @@ engine first, then the layers, the transformer, training and serving.
 
 you might ask why, even idk, ig im a masochist
 
-**Where it stands:** the array engine is being built. There is no trained model yet.
+**Where it stands:** the array engine is done. Layers and attention are next.
+There is no trained chat model yet.
 
-## The current build: `tinyllm/`
+## Progress
 
-An autograd engine for arrays, using only NumPy.
+| Part | Folder | Status | Tests |
+|---|---|---|---|
+| Tokenizer (byte-pair encoding) | [`bpe-tokenizer`](bpe-tokenizer) | ✅ done, comes back in the data part | 9 |
+| Scalar autograd engine (`Value`) | [`autograd-engine`](autograd-engine) | ✅ done, first version in plain Python | 18 |
+| Attention, character-level MLP, first transformer pieces | [`tiny-transformer`](tiny-transformer) | ✅ done, first version, the answer key for the rebuild | 97 |
+| **1. Array autograd engine** | [`tinyllm/engine`](tinyllm/engine) | ✅ **done** | 175 |
+| 2. Layers and attention | | ⏳ next | |
+| 3. Encoder-decoder transformer | | not started | |
+| 4. Data | | not started | |
+| 5. Training, on a GPU | | not started | |
+| 6. PyTorch baseline, kept separate, for comparison only | | not started | |
+| 7. Inference: KV cache, sampling, JSON constraints | | not started | |
+| 8. Chat and tool runtime: timeouts, retries, circuit breaker | | not started | |
+| 9. Serving and evals | | not started | |
 
-- `Tensor` with `+ - * /` and `**`, on either side of a plain number or array
-- broadcasting, with gradients summed back to each input's shape
+The first three were built before `tinyllm/`. They started as separate repos and
+were merged here with `git subtree`, so their commit history is intact.
+
+## The array engine
+
+Reverse-mode autograd for arrays, on NumPy.
+
+- arithmetic with broadcasting, and batched matrix multiply
+- `sum`, `mean`, `reshape`, `transpose`, indexing, `concat`
+- `exp`, `log`, `tanh`, a numerically stable `softmax` and `cross_entropy`
 - `backward()` without recursion, so long chains don't crash
+- a gradient checker
 
 ```python
 from tinyllm.engine.tensor import Tensor
@@ -28,45 +51,25 @@ print(a.grad)     # [ 8. 10.]
 print(b.grad)     # 5.0
 ```
 
-## Roadmap
+How I know it works:
 
-| # | Part | Status |
-|---|---|---|
-| 1 | Array engine | in progress: arithmetic done, matrix multiply, shapes and loss to go |
-| 2 | Layers and attention | not started |
-| 3 | Encoder-decoder transformer | not started |
-| 4 | Data | not started |
-| 5 | Training | not started |
-| 6 | PyTorch baseline, kept separate, for comparison only | not started |
-| 7 | Inference: KV cache, sampling, JSON constraints | not started |
-| 8 | Chat and tool runtime: timeouts, retries, circuit breaker | not started |
-| 9 | Serving and evals | not started |
+- every operation is checked against slopes measured by finite differences
+- it gives the same gradients as the scalar engine on 200 random expressions
+- a small network trained on it learns XOR
 
-## Earlier versions
+## Benchmarks
 
-Built before `tinyllm/`, one number at a time in plain Python. They still run,
-and they stay as references.
-
-| Folder | What it is | Tests |
-|---|---|---|
-| [`bpe-tokenizer`](bpe-tokenizer) | byte-pair encoding tokenizer | 9 |
-| [`autograd-engine`](autograd-engine) | scalar backprop engine (`Value`) | 18 |
-| [`tiny-transformer`](tiny-transformer) | attention, a character-level MLP, first transformer pieces | 97 |
-
-These three started as separate repos and were merged here with `git subtree`,
-so their commit history is intact.
-
-Measured results for them are in [BENCHMARKS.md](BENCHMARKS.md). For example,
-the scalar engine matches PyTorch gradients to 7e-15 on 200 random expression
-graphs, and is 25x to 66x slower than PyTorch training a small network on 100
-points.
+Measured results for the first versions are in [BENCHMARKS.md](BENCHMARKS.md).
+For example, the scalar engine matches PyTorch gradients to 7e-15 on 200 random
+expression graphs, and is 25x to 66x slower than PyTorch training a small
+network on 100 points.
 
 ## Running tests
 
 Needs Python 3.12, NumPy and pytest.
 
 ```
-python -m pytest tests                  # the current build
+python -m pytest tests                  # tinyllm
 
 cd bpe-tokenizer && python -m pytest    # same for the other two folders
 ```
