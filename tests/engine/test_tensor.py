@@ -274,6 +274,81 @@ def test_rtruediv_keeps_the_order(other):
     np.testing.assert_allclose(a.grad, [-3.0, -0.75])
 
 
+def test_matmul_forward_values_and_parents():
+    qty = Tensor([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]])
+    price = Tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    out = qty @ price
+    np.testing.assert_allclose(out.data, [[5.0, 8.0], [14.0, 18.0]])
+    assert out.parents == (qty, price)
+
+
+def test_matmul_forward_stack_of_matrices():
+    out = Tensor(np.ones((4, 2, 3))) @ Tensor(np.ones((3, 5)))
+    assert out.shape == (4, 2, 5)
+
+
+@pytest.mark.parametrize("left, right", [((3,), (3, 2)), ((2, 3), (3,))])
+def test_matmul_forward_rejects_flat_lists(left, right):
+    with pytest.raises(ValueError):
+        Tensor(np.ones(left)) @ Tensor(np.ones(right))
+
+
+def test_matmul_forward_wraps_a_plain_array():
+    out = Tensor(np.ones((2, 3))) @ np.ones((3, 2))
+    assert isinstance(out, Tensor) and all(isinstance(p, Tensor) for p in out.parents)
+
+
+def test_matmul_forward_wraps_a_plain_list():
+    out = Tensor([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]]) @ [[1, 2], [3, 4], [5, 6]]
+    np.testing.assert_allclose(out.data, [[5.0, 8.0], [14.0, 18.0]])
+
+
+def test_matmul_backward_shopping_bill():
+    qty = Tensor([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]])
+    price = Tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    (qty @ price).backward(np.ones((2, 2)))
+    np.testing.assert_allclose(qty.grad, [[3.0, 7.0, 11.0], [3.0, 7.0, 11.0]])
+    np.testing.assert_allclose(price.grad, [[2.0, 2.0], [4.0, 4.0], [1.0, 1.0]])
+
+
+def test_matmul_backward_uses_the_blame_that_arrived():
+    qty = Tensor([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]])
+    price = Tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    (qty @ price).backward([[1.0, 0.0], [0.0, 2.0]])
+    np.testing.assert_allclose(qty.grad, [[1.0, 3.0, 5.0], [4.0, 8.0, 12.0]])
+    np.testing.assert_allclose(price.grad, [[2.0, 0.0], [1.0, 6.0], [0.0, 2.0]])
+
+
+def test_matmul_backward_adds_to_blame_already_there():
+    a, b = Tensor(np.ones((2, 2))), Tensor(np.ones((2, 2)))
+    a.grad += 10.0
+    b.grad += 10.0
+    out = a @ b
+    out.grad = np.ones((2, 2))
+    out._backward()
+    np.testing.assert_allclose(a.grad, np.full((2, 2), 12.0))
+    np.testing.assert_allclose(b.grad, np.full((2, 2), 12.0))
+
+
+def test_matmul_stack_reuses_the_right_parent():
+    q = np.array([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]])
+    qty = Tensor(np.stack([q, 2 * q]))  # two days
+    price = Tensor([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])  # one price list for both
+    (qty @ price).backward(np.ones((2, 2, 2)))
+    np.testing.assert_allclose(qty.grad, np.full((2, 2, 3), [3.0, 7.0, 11.0]))
+    np.testing.assert_allclose(price.grad, [[6.0, 6.0], [12.0, 12.0], [3.0, 3.0]])
+
+
+def test_matmul_stack_reuses_the_left_parent():
+    p = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    qty = Tensor([[2.0, 1.0, 0.0], [0.0, 3.0, 1.0]])  # one shopping list for both
+    price = Tensor(np.stack([p, 2 * p]))  # two days of prices
+    (qty @ price).backward(np.ones((2, 2, 2)))
+    np.testing.assert_allclose(qty.grad, [[9.0, 21.0, 33.0], [9.0, 21.0, 33.0]])
+    one_day = [[2.0, 2.0], [4.0, 4.0], [1.0, 1.0]]
+    np.testing.assert_allclose(price.grad, [one_day, one_day])
+
+
 def test_zero_grad():
     a = Tensor([1.0, 2.0])
     (a + 1.0).backward(np.ones(2))

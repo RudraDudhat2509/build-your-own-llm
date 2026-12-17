@@ -95,6 +95,23 @@ class Tensor:
     def __rtruediv__(self, other: ArrayLike) -> Tensor:
         """Return other / self."""
         return (self ** (-1)) * other
+    
+    def __matmul__(self, other: Tensor | ArrayLike) -> Tensor:
+        """Matrix multiply"""
+        if not isinstance(other,Tensor):
+            other=Tensor(other)
+        if self.data.ndim<2 or other.data.ndim<2:
+            raise ValueError("flat list")
+        
+        out = Tensor(self.data @ other.data, (self, other))
+        
+        def backward() -> None:
+            self.grad += unbroadcast(out.grad @ np.swapaxes(other.data,-1,-2),self.shape)
+            other.grad += unbroadcast(np.swapaxes(self.data,-1,-2) @ out.grad,other.shape)
+
+        out._backward = backward
+        return out
+        
 
     def _parents_first(self) -> list[Tensor]:
         """List every tensor behind self once, each one after its parents.
