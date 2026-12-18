@@ -40,11 +40,8 @@ Batch 1 (the linear layer): one small, reusable building block.
     and (later) the feed-forward layer will all be built from.
 """
 import random
-import sys
-import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "autograd-engine"))
-from value import Value  # noqa: E402
+from value import Value
 
 
 def init_linear(in_dim: int, out_dim: int) -> tuple[list[list[Value]], list[Value]]:

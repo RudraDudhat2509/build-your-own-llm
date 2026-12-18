@@ -2,7 +2,7 @@
 (2) MLP training on XOR and make_moons, same init/hyperparameters/full-batch GD as an equivalent PyTorch MLP, (3) step time ratio."""
 import math, random, sys, time, pathlib
 import numpy as np, torch
-sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "autograd-engine"))
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "scalar"))
 from value import Value
 sys.setrecursionlimit(10000)
 

@@ -8,7 +8,7 @@ from tinyllm.engine.gradcheck import gradcheck, numerical_grad
 from tinyllm.engine.loss import cross_entropy
 from tinyllm.engine.tensor import Tensor, concat
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "autograd-engine"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scalar"))
 from value import Value  # noqa: E402
 
 

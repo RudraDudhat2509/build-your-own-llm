@@ -4,8 +4,7 @@ Stage 3: basic neural network / char-level language model.
 This file is a SCAFFOLD, not a solution. Fill in every function/method
 body yourself. New functions get added to this file as the stage grows.
 
-Depends on the Value class from the autograd-engine repo (sibling
-folder). Imported via a relative path for now - no packaging yet.
+Depends on the Value class in value.py, in this same folder.
 
 Every function below comes with a spec in the style of an interview
 question: exact signature, exact output, and exact rules for bad input.
@@ -32,12 +31,9 @@ Batch 1 (vocabulary + loss): two small, independent functions.
 Batch 2 (the model): CharMLP's four methods, not started yet - see
 their docstrings below for what each one needs to do.
 """
-import os
 import random
-import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "autograd-engine"))
-from value import Value  # noqa: E402
+from value import Value
 
 
 def build_vocab(text: str) -> tuple[dict[str, int], dict[int, str]]:
