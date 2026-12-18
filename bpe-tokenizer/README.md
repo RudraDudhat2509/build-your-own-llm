@@ -3,7 +3,7 @@
 A byte-pair encoding (BPE) tokenizer, built from scratch (MANUALLY CODED LOL) no `tiktoken`,
 no `sentencepiece`, no `transformers`. Part of a larger from-scratch AI
 stack — see the [root README](../README.md) for the full roadmap:
-[autograd-engine](../autograd-engine), [tiny-transformer](../tiny-transformer),
+[scalar](../scalar),
 `vector-db`, and `llm-agent` tie the rest together.
 
 ## What it does

@@ -10,7 +10,7 @@ from tinyllm.engine.tensor import Tensor
 from tinyllm.nn.attention import attention
 from tinyllm.nn.mask import causal_mask
 
-_path = Path(__file__).resolve().parents[2] / "tiny-transformer" / "attention.py"
+_path = Path(__file__).resolve().parents[2] / "scalar" / "attention.py"
 _spec = importlib.util.spec_from_file_location("old_attention", _path)
 old = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(old)

@@ -13,8 +13,7 @@ itself is next. There is no trained chat model yet.
 | Part | Folder | Status | Tests |
 |---|---|---|---|
 | Tokenizer (byte-pair encoding) | [`bpe-tokenizer`](bpe-tokenizer) | done, comes back in the data part | 9 |
-| Scalar autograd engine (`Value`) | [`autograd-engine`](autograd-engine) | done, first version in plain Python | 18 |
-| Attention, character-level MLP, first transformer pieces | [`tiny-transformer`](tiny-transformer) | done, first version, the answer key for the rebuild | 97 |
+| Scalar version: autograd engine (`Value`), attention, character-level MLP | [`scalar`](scalar) | done, first version in plain Python, the answer key for the rebuild | 115 |
 | 1. Array autograd engine | [`tinyllm/engine`](tinyllm/engine) | done | 175 |
 | 2. Layers and attention | [`tinyllm/nn`](tinyllm/nn) | done | 166 |
 | 3. Encoder-decoder transformer | | next | |
@@ -25,7 +24,7 @@ itself is next. There is no trained chat model yet.
 | 8. Chat and tool runtime: timeouts, retries, circuit breaker | | not started | |
 | 9. Serving and evals | | not started | |
 
-The first three were built before `tinyllm/`. They started as separate repos and
+The first two rows were built before `tinyllm/`. They started as three separate repos and
 were merged here with `git subtree`, so their commit history is intact.
 
 ## The array engine
@@ -68,7 +67,7 @@ Built on the array engine, in `tinyllm/nn`.
 
 How I know it works:
 
-- the attention gives the same numbers as the plain-Python version in `tiny-transformer`, with and without the mask
+- the attention gives the same numbers as the plain-Python version in `scalar`, with and without the mask
 - the whole attention layer matches a plain NumPy version that uses its weights
 - the gradients of every layer match slopes measured by finite differences
 - changing a later word never changes the output for an earlier word
@@ -87,5 +86,6 @@ Needs Python 3.12, NumPy and pytest.
 ```
 python -m pytest tests                  # tinyllm
 
-cd bpe-tokenizer && python -m pytest    # same for the other two folders
+cd scalar && python -m pytest           # the plain-Python version
+cd bpe-tokenizer && python -m pytest    # the tokenizer
 ```
