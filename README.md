@@ -5,8 +5,8 @@ engine first, then the layers, the transformer, training and serving.
 
 you might ask why, even idk, ig im a masochist
 
-**Where it stands:** the array engine is done. Layers and attention are next.
-There is no trained chat model yet.
+**Where it stands:** the array engine and the layers are done. The transformer
+itself is next. There is no trained chat model yet.
 
 ## Progress
 
@@ -16,8 +16,8 @@ There is no trained chat model yet.
 | Scalar autograd engine (`Value`) | [`autograd-engine`](autograd-engine) | ✅ done, first version in plain Python | 18 |
 | Attention, character-level MLP, first transformer pieces | [`tiny-transformer`](tiny-transformer) | ✅ done, first version, the answer key for the rebuild | 97 |
 | **1. Array autograd engine** | [`tinyllm/engine`](tinyllm/engine) | ✅ **done** | 175 |
-| 2. Layers and attention | | ⏳ next | |
-| 3. Encoder-decoder transformer | | not started | |
+| **2. Layers and attention** | [`tinyllm/nn`](tinyllm/nn) | ✅ **done** | 166 |
+| 3. Encoder-decoder transformer | | ⏳ next | |
 | 4. Data | | not started | |
 | 5. Training, on a GPU | | not started | |
 | 6. PyTorch baseline, kept separate, for comparison only | | not started | |
@@ -56,6 +56,22 @@ How I know it works:
 - every operation is checked against slopes measured by finite differences
 - it gives the same gradients as the scalar engine on 200 random expressions
 - a small network trained on it learns XOR
+
+## The layers
+
+Built on the array engine, in `tinyllm/nn`.
+
+- `Linear`, `Embedding` and `LayerNorm`
+- scaled dot-product `attention`, with a causal mask
+- `split_heads` and `merge_heads`
+- `MultiHeadAttention`, for self-attention and for cross-attention
+
+How I know it works:
+
+- the attention gives the same numbers as the plain-Python version in `tiny-transformer`, with and without the mask
+- the whole attention layer matches a plain NumPy version that uses its weights
+- the gradients of every layer match slopes measured by finite differences
+- changing a later word never changes the output for an earlier word
 
 ## Benchmarks
 
