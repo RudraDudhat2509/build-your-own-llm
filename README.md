@@ -89,3 +89,5 @@ python -m pytest tests                  # tinyllm
 cd scalar && python -m pytest           # the plain-Python version
 cd bpe-tokenizer && python -m pytest    # the tokenizer
 ```
+
+if u read so far down, would appreciate a star !
