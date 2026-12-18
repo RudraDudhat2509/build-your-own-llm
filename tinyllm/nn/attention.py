@@ -1,11 +1,11 @@
 """Attention: every word looks at the other words and blends in what it finds."""
 
 from __future__ import annotations
-
+import numpy as np
 from tinyllm.engine.tensor import Tensor
 
 
-def attention(q: Tensor, k: Tensor, v: Tensor) -> tuple[Tensor, Tensor]:
+def attention(q: Tensor, k: Tensor, v: Tensor,mask: np.ndarray | None = None) -> tuple[Tensor, Tensor]:
     """Return (out, weights) for queries q, keys k and values v.
 
     q has shape (..., n_q, d), k has shape (..., n_k, d) and v has shape
@@ -23,6 +23,9 @@ def attention(q: Tensor, k: Tensor, v: Tensor) -> tuple[Tensor, Tensor]:
     d=q.shape[-1]
     dk,nk=k.shape[-1],k.shape[-2]
     nkv=v.shape[-2]
+    if mask is not None:
+        if not mask.any(axis=-1).all():
+            raise ValueError("At least one row in mask is entirely False")    
     if d!=dk:
         raise ValueError("shape mismatch between both ds in q and k")
     if nkv!=nk:
@@ -32,5 +35,7 @@ def attention(q: Tensor, k: Tensor, v: Tensor) -> tuple[Tensor, Tensor]:
     axes[-1],axes[-2]=axes[-2],axes[-1]
     kt=k.transpose(*axes)
     scores=(q@kt)/(d**0.5)
+    if mask is not None:
+        scores=scores+np.where(mask,0.0,-1e9)
     weights=scores.softmax(axis=-1)
     return (weights @ v,weights)
