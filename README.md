@@ -12,12 +12,12 @@ itself is next. There is no trained chat model yet.
 
 | Part | Folder | Status | Tests |
 |---|---|---|---|
-| Tokenizer (byte-pair encoding) | [`bpe-tokenizer`](bpe-tokenizer) | ✅ done, comes back in the data part | 9 |
-| Scalar autograd engine (`Value`) | [`autograd-engine`](autograd-engine) | ✅ done, first version in plain Python | 18 |
-| Attention, character-level MLP, first transformer pieces | [`tiny-transformer`](tiny-transformer) | ✅ done, first version, the answer key for the rebuild | 97 |
-| **1. Array autograd engine** | [`tinyllm/engine`](tinyllm/engine) | ✅ **done** | 175 |
-| **2. Layers and attention** | [`tinyllm/nn`](tinyllm/nn) | ✅ **done** | 166 |
-| 3. Encoder-decoder transformer | | ⏳ next | |
+| Tokenizer (byte-pair encoding) | [`bpe-tokenizer`](bpe-tokenizer) | done, comes back in the data part | 9 |
+| Scalar autograd engine (`Value`) | [`autograd-engine`](autograd-engine) | done, first version in plain Python | 18 |
+| Attention, character-level MLP, first transformer pieces | [`tiny-transformer`](tiny-transformer) | done, first version, the answer key for the rebuild | 97 |
+| 1. Array autograd engine | [`tinyllm/engine`](tinyllm/engine) | done | 175 |
+| 2. Layers and attention | [`tinyllm/nn`](tinyllm/nn) | done | 166 |
+| 3. Encoder-decoder transformer | | next | |
 | 4. Data | | not started | |
 | 5. Training, on a GPU | | not started | |
 | 6. PyTorch baseline, kept separate, for comparison only | | not started | |
