@@ -8,13 +8,20 @@ from tinyllm.engine.tensor import Tensor
 from tinyllm.nn.attention import attention
 from tinyllm.nn.heads import merge_heads, split_heads
 from tinyllm.nn.linear import Linear
+from tinyllm.nn.rope import apply_rope, rope_angles
 
 
 class MultiHeadAttention:
-    """Attention with n_heads heads. Words ask, other words answer, heads run side by side."""
+    """Attention with n_heads heads. Words ask, other words answer, heads run side by side.
+
+    Uses, from your other files (already imported above, for the RoPE step):
+      rope_angles(n_words, head_dim) -> (cos, sin), each (n_words, head_dim // 2)
+      apply_rope(x, cos, sin) -> Tensor, same shape as x
+          x has shape (..., words, head_dim); head_dim must be even
+    """
 
     def __init__(
-        self, dim: int, n_heads: int, rng: np.random.Generator | None = None
+        self, dim: int, n_heads: int, rng: np.random.Generator | None = None,rope: bool= False
     ) -> None:
         """Make four Linear(dim, dim) layers: self.wq, self.wk, self.wv, self.wo.
 
@@ -33,6 +40,9 @@ class MultiHeadAttention:
         self.wv=Linear(dim,dim,rng)
         self.wo=Linear(dim,dim,rng)
         self.n_heads=n_heads
+        self.rope=rope
+        if (dim//n_heads)%2!=0 and rope:
+            raise ValueError("head dim is odd expected even")
         
 
     def __call__(
@@ -59,6 +69,10 @@ class MultiHeadAttention:
             k=self.wk(context)
             v=self.wv(context)
         q,k,v=split_heads(q,self.n_heads),split_heads(k,self.n_heads),split_heads(v,self.n_heads)
+        if self.rope and context is None:
+            nw,hd=q.shape[-2:]
+            cos,sin=rope_angles(nw,hd)
+            q,k=apply_rope(q,cos,sin),apply_rope(k,cos,sin)
         out,_=attention(q,k,v,mask)
         merged= merge_heads(out)
         return self.wo(merged)
