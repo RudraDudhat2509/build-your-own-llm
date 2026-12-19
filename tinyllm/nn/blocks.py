@@ -17,7 +17,8 @@ class EncoderBlock:
     Uses, from your other files (already imported above):
       LayerNorm(dim)                      layer(x) -> each word rescaled to a steady size
           layer.parameters() -> [gamma, beta]
-      MultiHeadAttention(dim, n_heads, rng)
+      MultiHeadAttention(dim, n_heads, rng, rope=False)
+          rope=True turns q and k in self-attention only; ignored when context is given
           layer(x, context=None, mask=None) -> Tensor, same shape as x
           layer.parameters() -> 8 tensors
       FeedForward(dim, hidden, rng)       layer(x) -> Tensor, same shape as x
@@ -30,6 +31,7 @@ class EncoderBlock:
         n_heads: int,
         hidden: int | None = None,
         rng: np.random.Generator | None = None,
+        rope : bool=False
     ) -> None:
         """Make the block's parts: self.ln1, self.attn, self.ln2, self.ffn.
 
@@ -41,8 +43,9 @@ class EncoderBlock:
             rng=np.random.default_rng()
         self.ln1=LayerNorm(dim)
         self.ln2=LayerNorm(dim)
-        self.attn=MultiHeadAttention(dim,n_heads,rng)
+        self.attn=MultiHeadAttention(dim,n_heads,rng,rope)
         self.ffn=FeedForward(dim,hidden,rng)
+        
 
     def __call__(self, x: Tensor, mask: np.ndarray | None = None) -> Tensor:
         """Return the block's output for x.
@@ -77,6 +80,7 @@ class DecoderBlock:
         n_heads: int,
         hidden: int | None = None,
         rng: np.random.Generator | None = None,
+        rope: bool =False
     ) -> None:
         """Make the block's parts: ln1, self_attn, ln2, cross_attn, ln3, ffn.
 
@@ -88,10 +92,10 @@ class DecoderBlock:
         self.ln1=LayerNorm(dim)
         self.ln2=LayerNorm(dim)
         self.ln3=LayerNorm(dim)
-        self.self_attn=MultiHeadAttention(dim,n_heads,rng)
+        self.self_attn=MultiHeadAttention(dim,n_heads,rng,rope)
         self.cross_attn=MultiHeadAttention(dim,n_heads,rng)
         self.ffn=FeedForward(dim,hidden,rng)
-
+        
     def __call__(self, x: Tensor, memory: Tensor) -> Tensor:
         """Return the block's output for x, the sentence being written.
 
