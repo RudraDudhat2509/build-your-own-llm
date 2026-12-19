@@ -7,11 +7,12 @@ import numpy as np
 from tinyllm.engine.tensor import Tensor
 from tinyllm.nn.feedforward import FeedForward
 from tinyllm.nn.layernorm import LayerNorm
+from tinyllm.nn.mask import causal_mask
 from tinyllm.nn.multihead import MultiHeadAttention
 
 
 class EncoderBlock:
-    """Words talk (attention), then each word thinks (feed-forward), each with a shortcut.
+    """One block of an encoder.
 
     Uses, from your other files (already imported above):
       LayerNorm(dim)                      layer(x) -> each word rescaled to a steady size
@@ -30,11 +31,11 @@ class EncoderBlock:
         hidden: int | None = None,
         rng: np.random.Generator | None = None,
     ) -> None:
-        """Make self.ln1, self.attn, self.ln2 and self.ffn.
+        """Make the block's parts: self.ln1, self.attn, self.ln2, self.ffn.
 
-        ln1 and ln2 are LayerNorm(dim). attn is MultiHeadAttention(dim,
-        n_heads, rng). ffn is FeedForward(dim, hidden, rng). Make one rng if
-        none is given and pass that same rng to attn and ffn.
+        dim is the size of each word, n_heads the number of attention heads
+        (ValueError if dim is not a multiple of it), hidden the feed-forward
+        width (4 * dim if None), rng the source of the starting weights.
         """
         if rng is None:
             rng=np.random.default_rng()
@@ -44,14 +45,11 @@ class EncoderBlock:
         self.ffn=FeedForward(dim,hidden,rng)
 
     def __call__(self, x: Tensor, mask: np.ndarray | None = None) -> Tensor:
-        """Run the two steps, each with a shortcut that adds the input back.
-
-            x = x + attn(ln1(x), mask=mask)
-            x = x + ffn(ln2(x))
+        """Return the block's output for x.
 
         x has shape (batch, words, dim) and the result has the same shape.
-        mask goes to attn unchanged (True = may look), shape (words, words).
-        The LayerNorm comes first inside each step, before the layer.
+        mask is an optional True/False array of shape (words, words),
+        True = may look.
         """
         x=x+self.attn(self.ln1(x),mask=mask)
         x=x+self.ffn(self.ln2(x))
@@ -60,3 +58,54 @@ class EncoderBlock:
     def parameters(self) -> list[Tensor]:
         """Return every Tensor training changes, in the order ln1, attn, ln2, ffn."""
         return self.ln1.parameters()+self.attn.parameters()+self.ln2.parameters()+self.ffn.parameters()
+
+
+class DecoderBlock:
+    """One block of a decoder.
+
+    Uses, from your other files (already imported above):
+      LayerNorm(dim), MultiHeadAttention(dim, n_heads, rng), FeedForward(dim, hidden, rng)
+          as in EncoderBlock; each has layer.parameters() -> list of tensors
+      MultiHeadAttention layer(x, context=None, mask=None)
+          x asks the questions; keys and values come from context when it is given
+      causal_mask(n) -> (n, n) True/False array, True where column <= row
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        n_heads: int,
+        hidden: int | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> None:
+        """Make the block's parts: ln1, self_attn, ln2, cross_attn, ln3, ffn.
+
+        Arguments are as in EncoderBlock. Every part is its own object with
+        its own weights.
+        """
+        if rng is None:
+            rng=np.random.default_rng()
+        self.ln1=LayerNorm(dim)
+        self.ln2=LayerNorm(dim)
+        self.ln3=LayerNorm(dim)
+        self.self_attn=MultiHeadAttention(dim,n_heads,rng)
+        self.cross_attn=MultiHeadAttention(dim,n_heads,rng)
+        self.ffn=FeedForward(dim,hidden,rng)
+
+    def __call__(self, x: Tensor, memory: Tensor) -> Tensor:
+        """Return the block's output for x, the sentence being written.
+
+        x has shape (batch, words, dim). memory is the encoder's output for
+        the input sentence, shape (batch, memory_words, dim), where
+        memory_words may differ from words. The result has the same shape as
+        x.
+        """
+        
+        x=x+self.self_attn(self.ln1(x),mask=causal_mask(x.shape[1]))
+        x=x+self.cross_attn(self.ln2(x),context=memory)
+        x=x+self.ffn(self.ln3(x))
+        return x
+
+    def parameters(self) -> list[Tensor]:
+        """Return every Tensor training changes: ln1, self_attn, ln2, cross_attn, ln3, ffn."""
+        return self.ln1.parameters()+self.self_attn.parameters()+self.ln2.parameters()+self.cross_attn.parameters()+self.ln3.parameters()+self.ffn.parameters()
