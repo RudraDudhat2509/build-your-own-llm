@@ -5,8 +5,9 @@ engine first, then the layers, the transformer, training and serving.
 
 you might ask why, even idk, ig im a masochist
 
-**Where it stands:** the array engine and the layers are done. The transformer
-itself is next. There is no trained chat model yet.
+**Where it stands:** the array engine and the layers are done, and the transformer
+is half built: the encoder and decoder blocks and rotary position encoding work.
+The full model is next. There is no trained chat model yet.
 
 ## Progress
 
@@ -16,7 +17,7 @@ itself is next. There is no trained chat model yet.
 | Scalar version: autograd engine (`Value`), attention, character-level MLP | [`scalar`](scalar) | done, first version in plain Python, the answer key for the rebuild | 115 |
 | 1. Array autograd engine | [`tinyllm/engine`](tinyllm/engine) | done | 175 |
 | 2. Layers and attention | [`tinyllm/nn`](tinyllm/nn) | done | 166 |
-| 3. Encoder-decoder transformer | | next | |
+| 3. Encoder-decoder transformer | [`tinyllm/nn`](tinyllm/nn) | in progress: blocks and rotary positions done, full model next | 88 |
 | 4. Data | | not started | |
 | 5. Training, on a GPU | | not started | |
 | 6. PyTorch baseline, kept separate, for comparison only | | not started | |
@@ -64,6 +65,9 @@ Built on the array engine, in `tinyllm/nn`.
 - scaled dot-product `attention`, with a causal mask
 - `split_heads` and `merge_heads`
 - `MultiHeadAttention`, for self-attention and for cross-attention
+- `gelu` and `FeedForward`
+- `EncoderBlock` and `DecoderBlock`, with residual shortcuts and pre-norm
+- rotary position encoding (RoPE), so attention knows word order
 
 How I know it works:
 
@@ -71,6 +75,7 @@ How I know it works:
 - the whole attention layer matches a plain NumPy version that uses its weights
 - the gradients of every layer match slopes measured by finite differences
 - changing a later word never changes the output for an earlier word
+- shuffling the words changes the output only when RoPE is on
 
 ## Benchmarks
 
