@@ -147,3 +147,9 @@ def test_apply_rope_blame_matches_measured_slopes():
     x = Tensor(np.random.default_rng(4).normal(size=(2, 4, 6)))
     mix = np.random.default_rng(5).normal(size=(2, 4, 6))
     assert gradcheck(lambda x: (apply_rope(x, cos, sin) * mix).sum(), [x]) < 1e-5
+
+
+def test_apply_rope_tables_with_too_few_pairs_raises():
+    cos, sin = rope_angles(4, 2)  # one pair, but x below needs four
+    with pytest.raises(ValueError):
+        apply_rope(Tensor(np.ones((4, 8))), cos, sin)

@@ -59,7 +59,7 @@ def apply_rope(x: Tensor, cos: np.ndarray, sin: np.ndarray) -> Tensor:
     n_wordsc,n_wordss,n_words=cos.shape[0],sin.shape[0],x.shape[-2]
     if n_wordsc!=n_wordss or n_wordss!=n_words or n_wordsc!=n_words:
         raise ValueError("No of words dont match")
-    if cos.shape[-1]!=sin.shape[-1]:
+    if cos.shape[-1]!=head_dim//2 or sin.shape[-1]!=head_dim//2:
         raise ValueError("shape mismatch between sin and cos")
     first=x[...,:head_dim//2]
     second=x[...,head_dim//2:]
