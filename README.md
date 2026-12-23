@@ -6,8 +6,8 @@ engine first, then the layers, the transformer, training and serving.
 you might ask why, even idk, ig im a masochist
 
 **Where it stands:** the array engine, the layers and the full encoder-decoder
-transformer are done. The data and the training loop are next. There is no
-trained chat model yet.
+transformer are done. The data is being planned ([plan](docs/superpowers/plans/2026-12-23-data.md)),
+and the training loop comes after it. There is no trained chat model yet.
 
 ## Progress
 
@@ -18,7 +18,7 @@ trained chat model yet.
 | 1. Array autograd engine | [`tinyllm/engine`](tinyllm/engine) | done | 175 |
 | 2. Layers and attention | [`tinyllm/nn`](tinyllm/nn) | done | 166 |
 | 3. Encoder-decoder transformer | [`tinyllm/nn`](tinyllm/nn) | done | 147 |
-| 4. Data | | next | |
+| 4. Data | [`tinyllm/data`](tinyllm/data) | in progress, [plan](docs/superpowers/plans/2026-12-23-data.md) written | |
 | 5. Training, on a GPU | | not started | |
 | 6. PyTorch baseline, kept separate, for comparison only | | not started | |
 | 7. Inference: KV cache, sampling, JSON constraints | | not started | |
