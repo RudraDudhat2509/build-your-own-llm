@@ -72,9 +72,9 @@ def test_decode_special_does_not_change_the_list_it_was_given():
 
 
 def test_decode_special_does_not_change_the_dict_it_was_given():
-    sp = dict(SPECIAL)
+    sp = {"<bos>": 100, "<eos>": 101, "<say>": 102}
     decode_with_specials([100, 0], fake_decode, sp)
-    assert sp == SPECIAL
+    assert sp == {"<bos>": 100, "<eos>": 101, "<say>": 102}
 
 
 def test_decode_special_two_names_sharing_an_id_raises():
