@@ -8,6 +8,7 @@ from tinyllm.engine.tensor import Tensor
 from tinyllm.nn.decoder import Decoder
 from tinyllm.nn.encoder import Encoder
 from tinyllm.nn.linear import Linear
+from tinyllm.nn.mask import key_mask
 
 
 class Transformer:
@@ -50,16 +51,29 @@ class Transformer:
         self.decoder=Decoder(vocab_size, dim, n_heads, n_layers, hidden, rng, rope)
         self.out=Linear(dim,vocab_size,rng)
 
-    def __call__(self, src_ids: np.ndarray, tgt_ids: np.ndarray) -> Tensor:
+    def __call__(
+        self,
+        src_ids: np.ndarray,
+        tgt_ids: np.ndarray,
+        src_keep: np.ndarray | None = None,
+    ) -> Tensor:
         """Return scores for the next word at every output position.
 
         src_ids is the input sentence, integer array (batch, src_words).
         tgt_ids is the output sentence written so far, integer array
-        (batch, tgt_words); src_words and tgt_words may differ. The result has
+        (batch, tgt_words); src_words and tgt_words may differ. src_keep is
+        None or a bool array (batch, src_words), True where a source word is
+        real and False where it is padding (the second array pad_batch
+        returns); None means every source word is real. Padding is hidden from
+        the encoder and from the decoder's look at the source. The result has
         shape (batch, tgt_words, vocab_size): raw scores, not probabilities.
+
+        Raise ValueError if src_keep is not a 2-D bool array, or if any row
+        has no True.
         """
-        encode_out=self.encoder(src_ids)
-        decoder_out=self.decoder(tgt_ids,encode_out)
+        mask=None if src_keep is None else key_mask(src_keep)
+        encode_out=self.encoder(src_ids,mask=mask)
+        decoder_out=self.decoder(tgt_ids,encode_out,memory_mask=mask)
         return self.out(decoder_out)
 
     def parameters(self) -> list[Tensor]:
