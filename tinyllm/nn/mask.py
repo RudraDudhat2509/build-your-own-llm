@@ -15,3 +15,27 @@ def causal_mask(n: int) -> np.ndarray:
     if n <1:
         raise ValueError("n must be greater than 1 or equal")
     return np.array([[j<=i for j in range(n)] for i in range(n)],dtype=bool)
+
+
+def key_mask(keep: np.ndarray) -> np.ndarray:
+    """Turn a real-or-padding grid into a mask attention can use.
+
+    keep is a bool array of shape (batch, words), True where a word is real
+    (the second array pad_batch returns). Returns a new bool array of shape
+    (batch, 1, 1, words) with the same True and False values, which attention
+    accepts as its mask and which applies to every head and every asking word.
+    Changing the result never changes keep.
+
+    Raise ValueError if keep is not a 2-D bool array, or if any row has no True.
+    """
+    if keep.ndim!=2 or keep.dtype!=bool:
+        raise ValueError("Keep expected 2-D bool")
+    for row in keep:
+        if not (row==True).any():
+            raise ValueError("there exists a row with no True")
+    batch,words=keep.shape
+    new_keep=np.array(keep.reshape(batch,1,1,words))
+    return new_keep
+
+
+
