@@ -96,17 +96,27 @@ class DecoderBlock:
         self.cross_attn=MultiHeadAttention(dim,n_heads,rng)
         self.ffn=FeedForward(dim,hidden,rng)
         
-    def __call__(self, x: Tensor, memory: Tensor) -> Tensor:
+    def __call__(
+        self,
+        x: Tensor,
+        memory: Tensor,
+        memory_mask: np.ndarray | None = None,
+    ) -> Tensor:
         """Return the block's output for x, the sentence being written.
 
         x has shape (batch, words, dim). memory is the encoder's output for
         the input sentence, shape (batch, memory_words, dim), where
-        memory_words may differ from words. The result has the same shape as
-        x.
+        memory_words may differ from words. memory_mask is None or a bool
+        array that broadcasts to (batch, heads, words, memory_words), True
+        where a memory word may be looked at (key_mask gives one of shape
+        (batch, 1, 1, memory_words)). None means every memory word may be
+        looked at. The result has the same shape as x.
+
+        Raise ValueError if some word may look at no memory word at all.
         """
         
         x=x+self.self_attn(self.ln1(x),mask=causal_mask(x.shape[1]))
-        x=x+self.cross_attn(self.ln2(x),context=memory)
+        x=x+self.cross_attn(self.ln2(x),context=memory,mask=memory_mask)
         x=x+self.ffn(self.ln3(x))
         return x
 
