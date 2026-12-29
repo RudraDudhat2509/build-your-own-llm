@@ -48,17 +48,28 @@ class Decoder:
         self.blocks=[DecoderBlock(dim,n_heads,hidden,rng,rope) for _ in range(n_layers)]
         self.norm=LayerNorm(dim)
 
-    def __call__(self, ids: np.ndarray, memory: Tensor) -> Tensor:
+    def __call__(
+        self,
+        ids: np.ndarray,
+        memory: Tensor,
+        memory_mask: np.ndarray | None = None,
+    ) -> Tensor:
         """Return one vector per word: shape (batch, words, dim).
 
         ids is an integer array of shape (batch, words). memory is the
         encoder's output, shape (batch, memory_words, dim), where
         memory_words may differ from words. Every block receives memory.
+        memory_mask is None or a bool array that broadcasts to
+        (batch, heads, words, memory_words), True where a memory word may be
+        looked at (key_mask gives one of shape (batch, 1, 1, memory_words)).
+        None means every memory word may be looked at. Every block receives it.
+
+        Raise ValueError if some word may look at no memory word at all.
         """
         embeddings=self.embed(ids)
         res=embeddings
         for block in self.blocks:
-            ans=block(res,memory)
+            ans=block(res,memory,memory_mask=memory_mask)
             res=ans
         return self.norm(res)
 
