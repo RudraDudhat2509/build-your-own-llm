@@ -69,6 +69,7 @@ Built on the array engine, in `tinyllm/nn`.
 - `EncoderBlock` and `DecoderBlock`, with residual shortcuts and pre-norm
 - `Encoder`, `Decoder` and the full `Transformer`, ending in a score for every word in the vocabulary
 - rotary position encoding (RoPE), so attention knows word order
+- padding masks (`key_mask`), so padded batches work: the encoder and the decoder's look at the source both ignore padding
 
 How I know it works:
 
@@ -78,6 +79,8 @@ How I know it works:
 - changing a later word never changes the output for an earlier word
 - shuffling the words changes the output only when RoPE is on
 - the whole model learns to copy a few short sentences, loss 2.6 down to 0.01
+- a padded source gives the same scores as the same sentence with no padding, to about 1e-9
+- `masked_cross_entropy` ignores padded target words: adding more padding does not change the loss
 
 ## Benchmarks
 
